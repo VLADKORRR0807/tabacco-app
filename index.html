@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ТабакУчёт</title>
+<style>
+  :root{
+    --brown:#8b5e34; --brown-dark:#6b4423; --brown-light:#f3ece2;
+    --bg:#f4f1ec; --card:#fff; --border:#e6e0d6; --text:#2b2320; --muted:#8a7f74;
+    --light:#2e7d32; --medium:#e65100; --premium:#6a1b9a; --danger:#c0392b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;font-size:15px;-webkit-tap-highlight-color:transparent}
+  .app{max-width:1000px;margin:0 auto;padding-bottom:40px}
+  .topbar{display:flex;align-items:center;gap:14px;padding:18px 20px;background:linear-gradient(135deg,#6b4423,#8b5e34);color:#fff}
+  .logo{font-size:30px;line-height:1}
+  .topbar h1{font-size:19px;font-weight:700;letter-spacing:.3px}
+  .topbar p{font-size:12px;opacity:.8}
+  .sync{margin-left:auto;font-size:12px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.15);color:#fff;white-space:nowrap;transition:.2s;font-weight:600}
+  .sync.saving{background:rgba(255,200,0,.25);color:#ffeb99}
+  .sync.error{background:rgba(255,80,80,.3);color:#ffb3b3}
+  .tabs{display:flex;gap:6px;padding:12px 16px;overflow-x:auto;background:var(--brown-light);position:sticky;top:0;z-index:10;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;padding:9px 16px;border:none;border-radius:999px;background:#fff;color:var(--brown-dark);font-weight:600;font-size:14px;cursor:pointer;transition:.15s;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .tab.active{background:var(--brown);color:#fff;box-shadow:0 2px 8px rgba(139,94,52,.4)}
+  main{padding:16px}
+  .panel{display:none}
+  .panel.active{display:block;animation:fade .2s}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .card h2{font-size:15px;font-weight:700;margin-bottom:12px;color:var(--brown-dark)}
+  .hint{font-size:13px;color:var(--muted);margin-bottom:12px}
+  .muted{color:var(--muted);font-size:14px}
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+  label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
+  input,select{padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:15px;font-family:inherit;background:#fff;color:var(--text);width:100%;transition:.15s}
+  input:focus,select:focus{outline:none;border-color:var(--brown);box-shadow:0 0 0 3px rgba(139,94,52,.13)}
+  .btn{padding:11px 18px;border:none;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s;white-space:nowrap}
+  .btn.primary{background:var(--brown);color:#fff}
+  .btn.primary:hover{background:var(--brown-dark)}
+  .btn.ghost{background:var(--brown-light);color:var(--brown-dark)}
+  .btn-icon{width:30px;height:30px;border:none;border-radius:8px;cursor:pointer;background:#f0ebe3;color:var(--muted);font-size:14px;transition:.15s}
+  .btn-icon.danger:hover{background:#fde4e1;color:var(--danger)}
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
+  table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:420px}
+  table.tbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;padding:8px 10px;border-bottom:2px solid var(--border);white-space:nowrap}
+  table.tbl td{padding:9px 10px;border-bottom:1px solid #f1ede6;vertical-align:middle}
+  table.tbl tr:last-child td{border-bottom:none}
+  table.tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.tbl td.actions{text-align:right}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+  .badge.light{background:var(--light)}
+  .badge.medium{background:var(--medium)}
+  .badge.premium{background:var(--premium)}
+  .count-tbl input{width:90px;padding:9px 10px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .count-tbl .net{font-weight:700;color:var(--brown-dark)}
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}
+  .sum-card{border-radius:12px;padding:12px 14px;background:#faf7f2;border:1px solid var(--border);display:flex;flex-direction:column;gap:2px}
+  .sum-card span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .sum-card strong{font-size:18px;font-variant-numeric:tabular-nums}
+  .sum-card.light{border-left:4px solid var(--light)}
+  .sum-card.medium{border-left:4px solid var(--medium)}
+  .sum-card.premium{border-left:4px solid var(--premium)}
+  .sum-card.total{background:var(--brown);border-color:var(--brown)}
+  .sum-card.total span{color:rgba(255,255,255,.75)}
+  .sum-card.total strong{color:#fff}
+  .empty{color:var(--muted);font-size:14px;padding:16px 4px;text-align:center}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#2b2320;color:#fff;padding:11px 20px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;transition:.3s;z-index:100;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  @media(max-width:600px){
+    .count-tbl input{width:76px;padding:9px 8px}
+    .topbar h1{font-size:17px}
+    .form-grid{grid-template-columns:1fr 1fr}
+    .form-grid .btn{grid-column:1/-1}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">🌿</div>
+    <div>
+      <h1>ТабакУчёт</h1>
+      <p>Общие данные для всех устройств</p>
+    </div>
+    <div class="sync" id="sync">✓</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="items">Табаки</button>
+    <button class="tab" data-tab="initial">Остатки</button>
+    <button class="tab" data-tab="orders">Заказы</button>
+    <button class="tab" data-tab="count">Учёт</button>
+    <button class="tab" data-tab="report">Отчёт</button>
+  </nav>
+
+  <main>
+    <section class="panel active" id="panel-items">
+      <div class="card">
+        <h2>Добавить табак</h2>
+        <form id="form-item" class="form-grid">
+          <label>Название<input id="item-name" required placeholder="Напр. Virginia Light"></label>
+          <label>Категория
+            <select id="item-cat">
+              <option value="light">Легкий</option>
+              <option value="medium">Средний</option>
+              <option value="premium">Премиальный</option>
+            </select>
+          </label>
+          <label>Вес тары, г<input id="item-cw" type="number" min="0" step="0.1" required value="0"></label>
+          <button class="btn primary" type="submit">Добавить</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Список табаков</h2>
+        <div id="items-list"></div>
+        <div class="row-actions">
+          <button class="btn ghost" id="btn-export">Скачать бэкап</button>
+          <button class="btn ghost" id="btn-import">Загрузить бэкап</button>
+          <input type="file" id="file-import" accept="application/json" style="display:none">
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-initial">
+      <div class="card">
+        <h2>Начальные остатки</h2>
+        <p class="hint">Остаток каждого табака в граммах на момент старта учёта.</p>
+        <div id="initial-list"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-orders">
+      <div class="card">
+        <h2>Новый заказ</h2>
+        <form id="form-order" class="form-grid">
+          <label>Дата<input type="date" id="order-date" required></label>
+          <label>Табак<select id="order-item"></select></label>
+          <label>Кол-во, г<input type="number" id="order-qty" min="1" step="1" required placeholder="500"></label>
+          <button class="btn primary" type="submit">Добавить</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>История заказов</h2>
+        <div id="orders-list"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-count">
+      <div class="card">
+        <h2>Открыть учёт</h2>
+        <div class="form-grid">
+          <label>Дата учёта<input type="date" id="count-date"></label>
+          <button class="btn primary" id="btn-open-count">Открыть учёт</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Взвешивание</h2>
+        <p class="hint">Чистый вес = общий вес − (вес тары × кол-во контейнеров). Данные сохраняются на сервере автоматически.</p>
+        <div id="count-wrap"></div>
+        <div id="count-summary" class="summary"></div>
+      </div>
+      <div class="card">
+        <h2>Сохранённые учёты</h2>
+        <div id="counts-list"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-report">
+      <div class="card">
+        <h2>Отчёт по учёту</h2>
+        <label>Выберите учёт<select id="report-count"></select></label>
+      </div>
+      <div id="report-body"></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   Проверка: приложение должно открываться через сервер
+============================================================ */
+if (location.protocol === 'file:') {
+  document.body.innerHTML =
+    '<div style="padding:40px;font-family:sans-serif;text-align:center;max-width:500px;margin:60px auto">' +
+    '<h2>Откройте приложение через сервер</h2>' +
+    '<p style="margin:12px 0;color:#666">Запустите <code>node server.js</code> и откройте адрес, который он выведет (например <code>http://localhost:3000</code>).</p>' +
+    '</div>';
+  throw new Error('must be served');
+}
+
+/* ============================================================
+   API-клиент
+============================================================ */
+async function req(method, path, body) {
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    keepalive: true
+  };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(await r.text());
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : {};
+}
+const API = {
+  getState:   ()     => req('GET',  '/api/state'),
+  addItem:    b      => req('POST', '/api/items', b),
+  delItem:    id     => req('DELETE', '/api/items/' + id),
+  setInitial: (id,q) => req('PUT',  '/api/initial/' + id, { qty: q }),
+  addOrder:   b      => req('POST', '/api/orders', b),
+  delOrder:   id     => req('DELETE', '/api/orders/' + id),
+  openCount:  date   => req('POST', '/api/counts', { date }),
+  setRow:     (cid, iid, row) => req('PUT', '/api/counts/' + cid + '/rows/' + iid, row),
+  delCount:   id     => req('DELETE', '/api/counts/' + id),
+  importAll:  data   => req('POST', '/api/import', data)
+};
+
+/* ============================================================
+   Утилиты
+============================================================ */
+const LS_NONE = true; // больше не используем localStorage
+const CATS = { light:{label:'Легкий'}, medium:{label:'Средний'}, premium:{label:'Премиальный'} };
+const $  = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const fmt = g => Math.round(g||0).toLocaleString('ru-RU') + ' г';
+const fmtDate = d => { if(!d) return '—'; const [y,m,day]=d.split('-'); return `${day}.${m}.${y}`; };
+const todayStr = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+function isoWeek(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const target = new Date(d.valueOf());
+  const dayNr = (d.getDay() + 6) % 7;
+  target.setDate(target.getDate() - dayNr + 3);
+  const firstThursday = target.valueOf();
+  target.setMonth(0, 1);
+  if (target.getDay() !== 4) target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
+  return 1 + Math.ceil((firstThursday - target) / 604800000);
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* Индикатор синхронизации */
+function flashSync(text, cls) {
+  const el = $('#sync');
+  el.textContent = text;
+  el.className = 'sync' + (cls ? ' ' + cls : '');
+  if (cls === 'saving') return;
+  clearTimeout(flashSync._t);
+  flashSync._t = setTimeout(() => { el.textContent = '✓'; el.className = 'sync'; }, 1500);
+}
+
+/* Debounce + flush (для сохранения при вводе в поля) */
+const timers = {}; const pending = {};
+function debounced(key, fn, ms = 350) {
+  clearTimeout(timers[key]);
+  pending[key] = fn;
+  timers[key] = setTimeout(() => {
+    const f = pending[key]; delete timers[key]; delete pending[key];
+    if (f) f();
+  }, ms);
+}
+function flush(key) {
+  if (!timers[key]) return;
+  clearTimeout(timers[key]);
+  const f = pending[key]; delete timers[key]; delete pending[key];
+  if (f) f();
+}
+window.addEventListener('beforeunload', () => { Object.values(pending).forEach(fn => { try { fn(); } catch(e){} }); });
+
+/* ============================================================
+   Состояние и расчёты
+============================================================ */
+let state = { items: [], initialStock: {}, orders: [], counts: [] };
+let currentCountId = null;
+
+function netOf(item, row) {
+  if (!row) return 0;
+  return Math.max(0, (row.gross || 0) - (item.containerWeight || 0) * (row.containers || 0));
+}
+function categoryTotals(count) {
+  const t = { light: 0, medium: 0, premium: 0 };
+  if (!count) return t;
+  state.items.forEach(it => { t[it.category] += netOf(it, count.rows[it.id]); });
+  return t;
+}
+function initialCategoryTotals() {
+  const t = { light: 0, medium: 0, premium: 0 };
+  state.items.forEach(it => { t[it.category] += state.initialStock[it.id] || 0; });
+  return t;
+}
+function orderTotals(fromDate, toDate) {
+  const t = { light: 0, medium: 0, premium: 0 };
+  state.orders.forEach(o => {
+    if (o.date > fromDate && o.date <= toDate) {
+      const it = state.items.find(i => i.id === o.itemId);
+      if (it) t[it.category] += o.qty;
+    }
+  });
+  return t;
+}
+const getCurrentCount = () => state.counts.find(c => c.id === currentCountId) || null;
+const sortedCounts = () => [...state.counts].sort((a, b) => a.date.localeCompare(b.date));
+
+/* ============================================================
+   Вкладки
+============================================================ */
+$$('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.tab').forEach(b => b.classList.remove('active'));
+    $$('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('#panel-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* ============================================================
+   ТАБАКИ
+============================================================ */
+function renderItems() {
+  const el = $('#items-list');
+  el.innerHTML = !state.items.length
+    ? '<div class="empty">Пока нет табаков. Добавьте первый.</div>'
+    : `<div class="table-scroll"><table class="tbl">
+        <thead><tr><th>Название</th><th>Категория</th><th>Тара, г</th><th></th></tr></thead>
+        <tbody>` + state.items.map(it => `
+          <tr>
+            <td><strong>${esc(it.name)}</strong></td>
+            <td><span class="badge ${it.category}">${CATS[it.category].label}</span></td>
+            <td class="num">${it.containerWeight}</td>
+            <td class="actions"><button class="btn-icon danger" data-del-item="${it.id}" title="Удалить">✕</button></td>
+          </tr>`).join('') + `</tbody></table></div>`;
+
+  const sel = $('#order-item');
+  sel.innerHTML = state.items.map(it =>
+    `<option value="${it.id}">${esc(it.name)} — ${CATS[it.category].label}</option>`
+  ).join('') || '<option value="">Нет табаков</option>';
+}
+
+$('#form-item').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#item-name').value.trim();
+  const category = $('#item-cat').value;
+  const containerWeight = parseFloat($('#item-cw').value) || 0;
+  if (!name) return;
+  try {
+    flashSync('●', 'saving');
+    const item = await API.addItem({ name, category, containerWeight });
+    state.items.push(item);
+    if (state.initialStock[item.id] === undefined) state.initialStock[item.id] = 0;
+    e.target.reset();
+    $('#item-cw').value = 0;
+    renderAll();
+    flashSync('✓ сохранено');
+    toast('Табак добавлен');
+  } catch (err) { flashSync('⚠ ошибка', 'error'); toast('Ошибка сохранения'); }
+});
+
+async function deleteItem(id) {
+  const it = state.items.find(i => i.id === id);
+  if (!it) return;
+  if (!confirm(`Удалить «${it.name}»? Данные по нему в учётах тоже удалятся на сервере.`)) return;
+  try {
+    flashSync('●', 'saving');
+    await API.delItem(id);
+    state.items = state.items.filter(i => i.id !== id);
+    delete state.initialStock[id];
+    state.counts.forEach(c => { if (c.rows) delete c.rows[id]; });
+    renderAll();
+    flashSync('✓ сохранено');
+    toast('Удалено');
+  } catch (err) { flashSync('⚠ ошибка', 'error'); toast('Ошибка удаления'); }
+}
+
+/* ============================================================
+   ОСТАТКИ
+============================================================ */
+function renderInitial() {
+  const el = $('#initial-list');
+  if (!state.items.length) {
+    el.innerHTML = '<div class="empty">Сначала добавьте табаки.</div>';
+    return;
+  }
+  el.innerHTML = `<div class="table-scroll"><table class="tbl">
+    <thead><tr><th>Табак</th><th>Категория</th><th style="width:160px">Остаток, г</th></tr></thead>
+    <tbody>` + state.items.map(it => `
+      <tr>
+        <td><strong>${esc(it.name)}</strong></td>
+        <td><span class="badge ${it.category}">${CATS[it.category].label}</span></td>
+        <td><input type="number" min="0" step="1" inputmode="numeric"
+             data-init="${it.id}" value="${state.initialStock[it.id] || ''}" placeholder="0"></td>
+      </tr>`).join('') + `</tbody></table></div>`;
+
+  el.querySelectorAll('[data-init]').forEach(inp => {
+    const id = inp.dataset.init;
+    const key = 'init-' + id;
+    inp.addEventListener('input', () => {
+      const val = Math.max(0, parseFloat(inp.value) || 0);
+      state.initialStock[id] = val;
+      flashSync('●', 'saving');
+      debounced(key, async () => {
+        try { await API.setInitial(id, val); flashSync('✓ сохранено'); }
+        catch (e) { flashSync('⚠ ошибка', 'error'); }
+      });
+    });
+    inp.addEventListener('blur', () => flush(key));
+  });
+}
+
+/* ============================================================
+   ЗАКАЗЫ
+============================================================ */
+function renderOrders() {
+  const el = $('#orders-list');
+  if (!state.orders.length) {
+    el.innerHTML = '<div class="empty">Заказов пока нет.</div>';
+    return;
+  }
+  const sorted = [...state.orders].sort((a, b) => b.date.localeCompare(a.date));
+  el.innerHTML = `<div class="table-scroll"><table class="tbl">
+    <thead><tr><th>Дата</th><th>Неделя</th><th>Табак</th><th>Категория</th><th class="num">Кол-во</th><th></th></tr></thead>
+    <tbody>` + sorted.map(o => {
+      const it = state.items.find(i => i.id === o.itemId);
+      if (!it) return '';
+      return `<tr>
+        <td>${fmtDate(o.date)}</td>
+        <td class="muted">нед. ${isoWeek(o.date)}</td>
+        <td><strong>${esc(it.name)}</strong></td>
+        <td><span class="badge ${it.category}">${CATS[it.category].label}</span></td>
+        <td class="num">${fmt(o.qty)}</td>
+        <td class="actions"><button class="btn-icon danger" data-del-order="${o.id}" title="Удалить">✕</button></td>
+      </tr>`;
+    }).join('') + `</tbody></table></div>`;
+}
+
+$('#form-order').addEventListener('submit', async e => {
+  e.preventDefault();
+  const date = $('#order-date').value;
+  const itemId = $('#order-item').value;
+  const qty = parseFloat($('#order-qty').value) || 0;
+  if (!date || !itemId || qty <= 0) return;
+  try {
+    flashSync('●', 'saving');
+    const order = await API.addOrder({ date, itemId, qty });
+    state.orders.push(order);
+    $('#order-qty').value = '';
+    renderAll();
+    flashSync('✓ сохранено');
+    toast('Заказ добавлен');
+  } catch (err) { flashSync('⚠ ошибка', 'error'); toast('Ошибка сохранения'); }
+});
+
+async function deleteOrder(id) {
+  try {
+    flashSync('●', 'saving');
+    await API.delOrder(id);
+    state.orders = state.orders.filter(o => o.id !== id);
+    renderAll();
+    flashSync('✓ сохранено');
+    toast('Заказ удалён');
+  } catch (err) { flashSync('⚠ ошибка', 'error'); }
+}
+
+/* ============================================================
+   УЧЁТ
+============================================================ */
+function renderCountTable() {
+  const wrap = $('#count-wrap');
+  const sumEl = $('#count-summary');
+  const c = getCurrentCount();
+  if (!c) {
+    wrap.innerHTML = '<div class="empty">Учёт не открыт. Выберите дату и нажмите «Открыть учёт».</div>';
+    sumEl.innerHTML = '';
+    return;
+  }
+  if (!state.items.length) {
+    wrap.innerHTML = '<div class="empty">Нет табаков для учёта.</div>';
+    sumEl.innerHTML = '';
+    return;
+  }
+  let html = `<div class="table-scroll"><table class="tbl count-tbl">
+    <thead><tr>
+      <th>Табак</th><th>Категория</th><th class="num">Тара, г</th>
+      <th class="num">Конт., шт</th><th class="num">Общий вес, г</th><th class="num">Чистый вес</th>
+    </tr></thead><tbody>`;
+  state.items.forEach(it => {
+    const row = c.rows[it.id] || { containers: 0, gross: 0 };
+    html += `<tr data-item="${it.id}">
+      <td><strong>${esc(it.name)}</strong></td>
+      <td><span class="badge ${it.category}">${CATS[it.category].label}</span></td>
+      <td class="num">${it.containerWeight}</td>
+      <td><input type="number" min="0" step="1" inputmode="numeric" data-field="containers" value="${row.containers || ''}" placeholder="0"></td>
+      <td><input type="number" min="0" step="1" inputmode="numeric" data-field="gross" value="${row.gross || ''}" placeholder="0"></td>
+      <td class="net num">—</td>
+    </tr>`;
+  });
+  html += `</tbody></table></div>`;
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', onCountInput);
+    inp.addEventListener('focus', e => e.target.select());
+    inp.addEventListener('blur', () => {
+      const tr = e_target_closest(inp); // placeholder
+    });
+  });
+  // blur per input (без костыля)
+  wrap.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('blur', () => {
+      const tr = inp.closest('tr');
+      const key = `row-${tr.dataset.item}`;
+      flush(key);
+    });
+  });
+
+  recalcCount();
+}
+function e_target_closest(){} // заглушка (не используется)
+
+function onCountInput(e) {
+  const tr = e.target.closest('tr');
+  const itemId = tr.dataset.item;
+  const field = e.target.dataset.field;
+  const c = getCurrentCount();
+  if (!c) return;
+  if (!c.rows[itemId]) c.rows[itemId] = { containers: 0, gross: 0 };
+  c.rows[itemId][field] = Math.max(0, parseFloat(e.target.value) || 0);
+  recalcCount();
+
+  const key = `row-${itemId}-${c.id}`;
+  flashSync('●', 'saving');
+  debounced(key, async () => {
+    try {
+      await API.setRow(c.id, itemId, c.rows[itemId]);
+      flashSync('✓ сохранено');
+    } catch (err) {
+      flashSync('⚠ ошибка', 'error');
+    }
+  });
+}
+
+function recalcCount() {
+  const c = getCurrentCount();
+  if (!c) return;
+  const totals = { light: 0, medium: 0, premium: 0 };
+  $$('#count-wrap tbody tr').forEach(tr => {
+    const itemId = tr.dataset.item;
+    const it = state.items.find(i => i.id === itemId);
+    if (!it) return;
+    const row = c.rows[itemId] || { containers: 0, gross: 0 };
+    const net = netOf(it, row);
+    tr.querySelector('.net').textContent = Math.round(net).toLocaleString('ru-RU');
+    totals[it.category] += net;
+  });
+  const grand = totals.light + totals.medium + totals.premium;
+  $('#count-summary').innerHTML = `
+    <div class="sum-card light"><span>Легкий</span><strong>${fmt(totals.light)}</strong></div>
+    <div class="sum-card medium"><span>Средний</span><strong>${fmt(totals.medium)}</strong></div>
+    <div class="sum-card premium"><span>Премиальный</span><strong>${fmt(totals.premium)}</strong></div>
+    <div class="sum-card total"><span>Итого</span><strong>${fmt(grand)}</strong></div>`;
+}
+
+$('#btn-open-count').addEventListener('click', async () => {
+  const date = $('#count-date').value;
+  if (!date) return toast('Выберите дату');
+  try {
+    flashSync('●', 'saving');
+    const c = await API.openCount(date);
+    state = await API.getState();
+    currentCountId = c.id;
+    renderAll();
+    flashSync('✓ сохранено');
+    toast('Учёт открыт');
+  } catch (err) { flashSync('⚠ ошибка', 'error'); toast('Ошибка'); }
+});
+
+function renderCountsList() {
+  const el = $('#counts-list');
+  const sorted = sortedCounts().reverse();
+  if (!sorted.length) {
+    el.innerHTML = '<div class="empty">Учётов пока нет.</div>';
+    return;
+  }
+  el.innerHTML = `<div class="table-scroll"><table class="tbl">
+    <thead><tr><th>Дата</th><th class="num">Легкий</th><th class="num">Средний</th><th class="num">Премиум</th><th class="num">Итого</th><th></th></tr></thead>
+    <tbody>` + sorted.map(c => {
+      const t = categoryTotals(c);
+      const g = t.light + t.medium + t.premium;
+      return `<tr>
+        <td><strong>${fmtDate(c.date)}</strong></td>
+        <td class="num">${fmt(t.light)}</td>
+        <td class="num">${fmt(t.medium)}</td>
+        <td class="num">${fmt(t.premium)}</td>
+        <td class="num"><b>${fmt(g)}</b></td>
+        <td class="actions">
+          <button class="btn-icon" data-open-count="${c.id}" title="Открыть">✎</button>
+          <button class="btn-icon danger" data-del-count="${c.id}" title="Удалить">✕</button>
+        </td>
+      </tr>`;
+    }).join('') + `</tbody></table></div>`;
+}
+
+async function deleteCount(id) {
+  if (!confirm('Удалить этот учёт?')) return;
+  try {
+    flashSync('●', 'saving');
+    await API.delCount(id);
+    state.counts = state.counts.filter(c => c.id !== id);
+    if (currentCountId === id) currentCountId = null;
+    renderAll();
+    flashSync('✓ сохранено');
+    toast('Учёт удалён');
+  } catch (err) { flashSync('⚠ ошибка', 'error'); }
+}
+
+/* ============================================================
+   ОТЧЁТ
+============================================================ */
+function renderReportSelect() {
+  const sel = $('#report-count');
+  const sorted = sortedCounts();
+  if (!sorted.length) {
+    sel.innerHTML = '<option value="">Нет учётов</option>';
+    $('#report-body').innerHTML = '<div class="card"><div class="empty">Сначала проведите хотя бы один учёт.</div></div>';
+    return;
+  }
+  const prevVal = sel.value;
+  sel.innerHTML = sorted.map(c => `<option value="${c.id}">${fmtDate(c.date)}</option>`).join('');
+  sel.value = sorted.some(c => c.id === prevVal) ? prevVal : sorted[sorted.length - 1].id;
+  renderReportBody();
+}
+
+function renderReportBody() {
+  const body = $('#report-body');
+  const sorted = sortedCounts();
+  if (!sorted.length) { body.innerHTML = ''; return; }
+  const curId = $('#report-count').value;
+  const cur = sorted.find(c => c.id === curId) || sorted[sorted.length - 1];
+  const idx = sorted.indexOf(cur);
+  const prev = idx > 0 ? sorted[idx - 1] : null;
+
+  const startTotals = prev ? categoryTotals(prev) : initialCategoryTotals();
+  const endTotals = categoryTotals(cur);
+  const orders = orderTotals(prev ? prev.date : '0000-00-00', cur.date);
+
+  let html = `<div class="card">
+    <h2>${fmtDate(cur.date)}${prev ? ` · с ${fmtDate(prev.date)}` : ' · с начальных остатков'}</h2>
+    <div class="table-scroll"><table class="tbl">
+      <thead><tr>
+        <th>Категория</th><th class="num">На начало</th><th class="num">Приход</th>
+        <th class="num">Факт (учёт)</th><th class="num">Расход</th>
+      </tr></thead><tbody>`;
+  const tot = { s:0, o:0, e:0, u:0 };
+  ['light','medium','premium'].forEach(cat => {
+    const s = startTotals[cat], o = orders[cat], e = endTotals[cat], u = s + o - e;
+    tot.s += s; tot.o += o; tot.e += e; tot.u += u;
+    html += `<tr>
+      <td><span class="badge ${cat}">${CATS[cat].label}</span></td>
+      <td class="num">${fmt(s)}</td>
+      <td class="num">${fmt(o)}</td>
+      <td class="num"><b>${fmt(e)}</b></td>
+      <td class="num" style="color:${u>0?'var(--danger)':'var(--muted)'}">${fmt(u)}</td>
+    </tr>`;
+  });
+  html += `<tr style="background:#faf7f2;font-weight:700">
+      <td>Итого</td>
+      <td class="num">${fmt(tot.s)}</td>
+      <td class="num">${fmt(tot.o)}</td>
+      <td class="num">${fmt(tot.e)}</td>
+      <td class="num">${fmt(tot.u)}</td>
+    </tr></tbody></table></div>
+    <div class="summary">
+      <div class="sum-card light"><span>Легкий</span><strong>${fmt(endTotals.light)}</strong></div>
+      <div class="sum-card medium"><span>Средний</span><strong>${fmt(endTotals.medium)}</strong></div>
+      <div class="sum-card premium"><span>Премиальный</span><strong>${fmt(endTotals.premium)}</strong></div>
+      <div class="sum-card total"><span>Всего на складе</span><strong>${fmt(endTotals.light+endTotals.medium+endTotals.premium)}</strong></div>
+    </div></div>`;
+
+  html += `<div class="card"><h2>Детализация по табакам</h2>
+    <div class="table-scroll"><table class="tbl">
+      <thead><tr><th>Табак</th><th>Категория</th><th class="num">Конт.</th><th class="num">Общий вес</th><th class="num">Тара</th><th class="num">Чистый вес</th></tr></thead><tbody>`;
+  state.items.forEach(it => {
+    const r = cur.rows[it.id] || { containers: 0, gross: 0 };
+    const tare = (it.containerWeight || 0) * (r.containers || 0);
+    const net = netOf(it, r);
+    html += `<tr>
+      <td><strong>${esc(it.name)}</strong></td>
+      <td><span class="badge ${it.category}">${CATS[it.category].label}</span></td>
+      <td class="num">${r.containers || 0}</td>
+      <td class="num">${fmt(r.gross)}</td>
+      <td class="num">${fmt(tare)}</td>
+      <td class="num"><b>${fmt(net)}</b></td>
+    </tr>`;
+  });
+  html += `</tbody></table></div></div>`;
+  body.innerHTML = html;
+}
+$('#report-count').addEventListener('change', renderReportBody);
+
+/* ============================================================
+   Бэкап
+============================================================ */
+$('#btn-export').addEventListener('click', async () => {
+  try {
+    const fresh = await API.getState();
+    const blob = new Blob([JSON.stringify(fresh, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `tobacco-backup-${todayStr()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Бэкап скачан');
+  } catch (e) { toast('Ошибка'); }
+});
+$('#btn-import').addEventListener('click', () => $('#file-import').click());
+$('#file-import').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (!confirm('Импорт полностью заменит данные на сервере. Продолжить?')) { e.target.value=''; return; }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data.items)) throw new Error('bad');
+      flashSync('●', 'saving');
+      await API.importAll(data);
+      state = await API.getState();
+      currentCountId = null;
+      renderAll();
+      flashSync('✓ сохранено');
+      toast('Данные импортированы');
+    } catch (err) { flashSync('⚠ ошибка', 'error'); toast('Ошибка импорта'); }
+  };
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
+/* ============================================================
+   Делегирование кликов
+============================================================ */
+document.addEventListener('click', e => {
+  const d1 = e.target.closest('[data-del-item]');   if (d1) return deleteItem(d1.dataset.delItem);
+  const d2 = e.target.closest('[data-del-order]');  if (d2) return deleteOrder(d2.dataset.delOrder);
+  const d3 = e.target.closest('[data-del-count]');  if (d3) return deleteCount(d3.dataset.delCount);
+  const o1 = e.target.closest('[data-open-count]');
+  if (o1) {
+    const c = state.counts.find(x => x.id === o1.dataset.openCount);
+    if (c) {
+      currentCountId = c.id;
+      $('#count-date').value = c.date;
+      $$('.tab').forEach(b => b.classList.remove('active'));
+      $$('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelector('.tab[data-tab="count"]').classList.add('active');
+      $('#panel-count').classList.add('active');
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+});
+
+/* ============================================================
+   Полная отрисовка
+============================================================ */
+function renderAll() {
+  renderItems();
+  renderInitial();
+  renderOrders();
+  renderCountTable();
+  renderCountsList();
+  renderReportSelect();
+}
+
+/* ============================================================
+   Автосинхронизация (polling)
+============================================================ */
+async function poll() {
+  const ae = document.activeElement;
+  if (ae && ['INPUT','SELECT','TEXTAREA'].includes(ae.tagName)) return; // не мешаем вводу
+  try {
+    const fresh = await API.getState();
+    if (JSON.stringify(fresh) !== JSON.stringify(state)) {
+      state = fresh;
+      if (!state.counts.find(c => c.id === currentCountId)) {
+        const last = sortedCounts().slice(-1)[0];
+        currentCountId = last ? last.id : null;
+      }
+      renderAll();
+      flashSync('✓ обновлено');
+    }
+  } catch (e) { /* сеть может мигать — молча */ }
+}
+setInterval(poll, 8000);
+
+/* ============================================================
+   Запуск
+============================================================ */
+(async function boot() {
+  try {
+    state = await API.getState();
+  } catch (e) {
+    document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;text-align:center;color:#c0392b">' +
+      '<h2>Нет связи с сервером</h2><p style="margin-top:12px;color:#666">Проверьте, что server.js запущен.</p></div>';
+    return;
+  }
+  $('#count-date').value = todayStr();
+  $('#order-date').value = todayStr();
+  if (state.counts.length) {
+    const last = sortedCounts().slice(-1)[0];
+    currentCountId = last.id;
+    $('#count-date').value = last.date;
+  }
+  renderAll();
+  flashSync('✓', '');
+})();
+</script>
+</body>
+</html>
